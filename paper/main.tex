@@ -1,0 +1,53 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+\usepackage[margin=0.75in,columnsep=0.25in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tikz}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=*}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=green!45!black,
+  urlcolor=blue!60!black
+}
+
+\newtheorem{definition}{Definition}
+\newtheorem{lemma}{Lemma}
+\newtheorem{theorem}{Theorem}
+
+\title{\textbf{On Querying Historical Density Decompositions\\in Temporal Graphs}}
+
+\author{
+  Dingtong Wang\\
+  College of Computer Science and Electronic Engineering, Hunan University\\
+  Changsha, China
+}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Discovering cohesive subgraphs within an arbitrary historical time window $[t_s, t_e]$ of a temporal graph is a fundamental primitive in network analytics. Existing historical indexes focus almost exclusively on degree-based $k$-cores, which frequently split dense communities and include low-density fringe vertices. Conversely, continuous density models such as locally-densest subgraph (LDS) decomposition produce up to $O(n)$ layers and cannot be indexed over $O(t_{\max}^2)$ windows. We bridge this gap by studying \emph{historical density decomposition} and parameter-free \emph{historical integral densest subgraph} queries using integral dense numbers (IDNs) derived from egalitarian graph orientations. We prove that IDNs satisfy dual window-inclusion and start-time monotonicity, enabling the Pruned Historical Density-Index (\textsf{PHD-Index}) of size $O(m^* \cdot \bar{t}_D)$ and a global top-layer trigger index ($\mathcal{GT}_k$) that answer queries in $O(n \log \bar{t}_D)$ time without running network flow online. Because IDN membership depends on non-local directed reachability rather than local vertex degrees, existing local $k$-core indexing methods fail. We address this by proving three structural theorems—Base-Layer Identity ($R_1 \equiv C_1$), Temporal Sandwich Bounds ($\mathcal{CT}_{t_s}(u)_k \le \mathcal{DT}_{t_s}(u)_k \le \mathcal{CT}_{t_s}(u)_{2k}$), and External-Edge Start-Time Invariance with Reappearance Horizon Truncation—and designing \textsf{PHD-Construct*}, a first-occurrence incremental builder combining \textsf{Insert} sweeps with \textsf{Delete++} top-window tracking. Experiments on six real-world SNAP temporal networks demonstrate exactness against static \textsf{Flow++}, index compression exceeding $890{,}000\times$ relative to naive historical tables, $21\times\text{--}176\times$ query speedups over \textsf{Online-Flow++}, $5.1\times\text{--}11.0\times$ ablation gains in index construction, and strictly denser top communities than historical $k$-cores in up to $97\%$ of queried historical windows.
+\end{abstract}
+
+\input{sections/sec1_intro}
+\input{sections/sec2_prelim_related}
+\input{sections/sec3_phd_index}
+\input{sections/sec4_construction}
+\input{sections/sec5_experiments}
+\input{sections/sec6_conclusion}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

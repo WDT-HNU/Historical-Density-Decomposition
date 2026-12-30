@@ -1,0 +1,53 @@
+\section{Preliminaries and Related Work}
+\label{sec:prelim}
+
+\subsection{Temporal Graphs and Density Decomposition}
+
+Let $\mathcal{G} = (V, \mathcal{E})$ be an undirected temporal graph with $n = |V|$ vertices and $m = |\mathcal{E}|$ temporal edges. Each temporal edge $e = (u, v, t) \in \mathcal{E}$ represents an interaction between $u$ and $v$ at integer timestamp $t \in [1, t_{\max}]$. Given a time window $[t_s, t_e]$ ($1 \le t_s \le t_e \le t_{\max}$), the \emph{projected snapshot graph} is the simple undirected graph $G_{[t_s, t_e]} = (V, E_{[t_s, t_e]})$, where $E_{[t_s, t_e]} = \{(u, v) \mid \exists (u, v, t) \in \mathcal{E},\; t \in [t_s, t_e]\}$. We denote by $m^* = |E_{[1, t_{\max}]}|$ the number of distinct static edges in the global projection $G_{[1, t_{\max}]}$, and by $\mathcal{E}_t = \{(u, v) \mid (u, v, t) \in \mathcal{E}\}$ the edges occurring at timestamp $t$. For any vertex subset $S \subseteq V$ ($S \neq \emptyset$) in a simple graph $G = (V, E)$, $E(S)$ denotes the edges with both endpoints in $S$, and $\rho(S) = |E(S)| / |S|$ denotes the edge density of the induced subgraph $G[S]$.
+
+\smallskip\noindent\textbf{Core Decomposition.}
+Given a simple graph $G$ and an integer $k \ge 0$, the \emph{$k$-core} $C_k(G)$ is the maximal induced subgraph in which every vertex has degree at least $k$~\cite{seidman1983network}. The \emph{core number} $\mathrm{core}_G(u)$ is the largest $k$ such that $u \in C_k(G)$. Core numbers for all vertices can be computed in $O(|V| + |E|)$ time via iterative degree peeling~\cite{batagelj2003om}.
+
+\smallskip\noindent\textbf{Egalitarian Orientation and Density Decomposition.}
+An \emph{orientation} $\vec{G} = (V, \vec{E})$ of an undirected simple graph $G = (V, E)$ assigns a direction $\langle u, v \rangle$ or $\langle v, u \rangle$ to every edge $(u, v) \in E$. Let $d_u(\vec{G})$ denote the indegree of vertex $u$ in $\vec{G}$. A directed path $s = v_0 \to v_1 \to \dots \to v_\ell = t$ in $\vec{G}$ (denoted $s \leadsto t$) is \emph{reversible} if $d_t(\vec{G}) - d_s(\vec{G}) \ge 2$~\cite{borradaile2017egalitarian}. Reversing all arcs along a reversible path increments $d_s(\vec{G})$ by $1$, decrements $d_t(\vec{G})$ by $1$, and leaves all intermediate indegrees unchanged.
+
+\begin{definition}[Egalitarian Orientation and Density Decomposition~\cite{borradaile2017egalitarian,borradaile2019density}]
+\label{def:dd}
+An orientation $\vec{G}$ of $G = (V, E)$ is \emph{egalitarian} if $\vec{G}$ contains no reversible path. Given any egalitarian orientation $\vec{G}$, the \emph{density decomposition} of $G$ is the nested family $\mathcal{R}(G) = \{R_k(G)\}_{k \ge 0}$, where
+\[
+\begin{aligned}
+R_k(G) \triangleq \{u \in V \mid {} & d_u(\vec{G}) \ge k \;\text{or}\; \exists v \in V \text{ s.t.} \\
+& u \leadsto v \text{ in } \vec{G} \land d_v(\vec{G}) \ge k\}.
+\end{aligned}
+\]
+For $u \in R_k(G) \setminus R_{k+1}(G)$, the \emph{integral dense number} (IDN) of $u$ is $\bar{r}_G(u) = k$.
+\end{definition}
+
+Although a graph may admit multiple egalitarian orientations, Borradaile et al.~\cite{borradaile2019density} proved that $\mathcal{R}(G)$ and all vertex IDNs $\bar{r}_G(u)$ are \emph{uniquely determined} by $G$ and form a hierarchy $R_{p+1} = \emptyset \subset R_p \subseteq \dots \subseteq R_1 \subseteq R_0 = V$, where $p = \max_{u \in V} \bar{r}_G(u)$ equals the \emph{pseudoarboricity} of $G$~\cite{blumenstock2016fast}. We summarize three structural properties established in~\cite{borradaile2019density,zhang2024efficient} that underpin our temporal analysis:
+
+\begin{lemma}[Structural Properties of IDN~\cite{borradaile2019density,zhang2024efficient}]
+\label{lem:static_dd}
+For any simple graph $G = (V, E)$ and any egalitarian orientation $\vec{G}$:
+\begin{enumerate}
+  \item \emph{Orientation Invariant:} If $\bar{r}_G(u) = k \ge 1$, then $d_u(\vec{G}) \in \{k - 1, k\}$; moreover, for every edge $(u, v) \in E$ with $\bar{r}_G(u) < \bar{r}_G(v)$, $(u, v)$ is oriented as $\langle v, u \rangle$ (from the higher-IDN layer toward the lower-IDN layer).
+  \item \emph{LDS Exactness and Sandwich Bound:} Every $R_k(G)$ is a locally-densest subgraph with $\bar{r}_G(u) = \lceil r_G(u) \rceil$ (rounding up the fractional dense number $r_G(u)$~\cite{tatti2019density}); for all $k \ge 0$, $C_{2k}(G) \subseteq R_k(G) \subseteq C_k(G) \subseteq R_{\lceil k/2 \rceil}(G)$, and $\rho(R_k(G)) > \rho(C_k(G))$ whenever $R_k(G) \neq C_k(G)$ and $R_k(G) \neq \emptyset$.
+  \item \emph{Single-Edge Update Localization:} Inserting (resp.\ deleting) an edge $(u, v)$ with $r_0 = \min(\bar{r}_G(u), \bar{r}_G(v))$ changes the IDNs of only a subset of vertices in $R_{r_0}(G) \setminus R_{r_0+1}(G)$, increasing (resp.\ decreasing) each changed IDN by at most $1$.
+\end{enumerate}
+\end{lemma}
+
+\subsection{Problem Formulation}
+
+For a temporal graph $\mathcal{G}$ and window $[t_s, t_e]$, we write $\bar{r}(u)_{[t_s, t_e]}$ for $\bar{r}_{G_{[t_s, t_e]}}(u)$, $R_k[t_s, t_e]$ for $R_k(G_{[t_s, t_e]})$, and $p^*[t_s, t_e] = \max_{u \in V} \bar{r}(u)_{[t_s, t_e]}$ for the pseudoarboricity (maximum non-empty integral density layer) of $G_{[t_s, t_e]}$. We study two historical query primitives:
+
+\begin{itemize}
+  \item \textbf{Problem 1 (Historical $k$-Dense Layer Query):} Given $\mathcal{G}$, a query time window $[t_s, t_e]$, and an integer $k \ge 1$, return $R_k[t_s, t_e] = \{u \in V \mid \bar{r}(u)_{[t_s, t_e]} \ge k\}$.
+  \item \textbf{Problem 2 (Historical Integral Densest Subgraph Query):} Given $\mathcal{G}$ and a query time window $[t_s, t_e]$ (without specifying $k$), determine $p^*[t_s, t_e]$ and return the top density layer $R_{p^*[t_s, t_e]}[t_s, t_e]$.
+\end{itemize}
+
+\subsection{Related Work}
+
+\noindent\textbf{Historical and Temporal Cohesive Subgraph Queries.}
+Mining cohesive structures in temporal networks follows two main paradigms. The first incorporates temporal persistence directly into subgraph definitions, such as span-cores~\cite{galimberti2018mining} (requiring edges to persist at every timestamp of a window), $(\theta, \tau)$-persistent $k$-cores~\cite{li2018persistent}, and time-range distinct core enumeration~\cite{yang2023scalable}. The second paradigm—historical graph querying—retrieves exact structural properties of the projected snapshot $G_{[t_s, t_e]}$ over an arbitrary historical window $[t_s, t_e]$. Yu et al.~\cite{yu2021querying,yu2025querying} pioneered \textsf{PHC-Index} for historical $k$-core queries using Core Times and local CT-neighbor maintenance (\textsf{PHC-Construct*}). Subsequent works accelerated vertex-seeded historical $k$-core component search via edge-centric binary forests~\cite{ma2025accelerating_search} and output-sensitive temporal core enumeration~\cite{ma2025accelerating_comp}. None of these indexes support density-based decompositions, where membership depends on global network flow or directed path reachability rather than vertex degree.
+
+\smallskip\noindent\textbf{Densest Subgraph, LDS, and Density Decomposition.}
+Computing the maximum-density subgraph on a static graph can be solved exactly via parametric maximum flow~\cite{goldberg1984finding} or convex programming~\cite{danisch2017large,harb2022faster,chekuri2022densest,zhu2023fast}, and approximated within factor $2$ via greedy peeling~\cite{charikar2000greedy}. Tatti~\cite{tatti2019density} and Qin et al.~\cite{qin2015locally} generalized densest subgraph discovery into the hierarchical LDS decomposition~\cite{ma2022finding}. Borradaile et al.~\cite{borradaile2017egalitarian,borradaile2019density} introduced egalitarian orientations and density decomposition in $O(m^2)$ time. Zhang et al.~\cite{zhang2024efficient} connected density decomposition to LDS and $k$-core decompositions, reducing static computation to $O(m^{3/2} \log p)$ via divide-and-conquer re-orientation network flow (\textsf{Flow++}) and proposing $O(m)$ single-edge dynamic maintenance (\textsf{Insert}, \textsf{Delete}, \textsf{Delete++}). However, maintaining dynamic updates on a single evolving snapshot supports only streaming current-state queries and cannot answer arbitrary historical window queries $[t_s, t_e]$ without scanning and decomposing historical snapshots online.

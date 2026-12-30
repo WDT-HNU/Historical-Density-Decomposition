@@ -1,0 +1,29 @@
+# Compiled binaries & build artifacts
+*.exe
+*.o
+*.obj
+*.out
+build/
+__pycache__/
+*.pyc
+
+# LaTeX intermediates
+*.aux
+*.bbl
+*.blg
+*.log
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.toc
+
+# Local notes, copyrighted reference PDFs, and sensitive files (NEVER commit)
+图计算小组服务器使用方法.docx
+AI学习C++/
+知识追踪KT/
+K-core历史结构查询代码/
+密度分解/
+flow++算法.txt
+知识：*.pdf
+*.docx
+~$*

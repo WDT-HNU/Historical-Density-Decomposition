@@ -1,0 +1,92 @@
+\section{Efficient Index Construction}
+\label{sec:construct}
+
+Constructing \textsf{PHD-Index} requires computing $\mathcal{DT}_{t_s}(u)_k$ for all $u, k, t_s$. Unlike \textsf{PHC-Index}, whose \textsf{LocalCT} operator~\cite{yu2021querying} computes a vertex's core time solely from its immediate neighbors, IDN membership is \emph{non-local} because it depends on directed reachability in an egalitarian orientation. Calling \textsf{Flow++} on every $[t_s, t_e]$ pair takes $O(t_{\max}^2 m^{3/2} \log p)$ time, while even running dynamic \textsf{Delete++}~\cite{zhang2024efficient} over every decremental window sweep from $t_{\max}$ down to $t_s$ performs $O(m \cdot t_{\max})$ edge deletions with repeated orientation repairs.
+
+To overcome this bottleneck, we design \textsf{PHD-Construct*}, which integrates three exact structural theorems into a forward first-occurrence incremental framework.
+
+\subsection{Structural Pruning Theorems}
+
+\begin{theorem}[Base-Layer Identity]
+\label{thm:base_layer}
+For any simple undirected graph $G = (V, E)$, $R_1(G) = C_1(G)$ identically. Consequently, for every temporal graph $\mathcal{G}$, $u \in V$, and $t_s \in [1, t_{\max}]$, we have $\mathcal{DT}_{t_s}(u)_1 = \mathcal{CT}_{t_s}(u)_1$.
+\end{theorem}
+\begin{proof}
+By Lemma~\ref{lem:static_dd}(2), $R_1(G) \subseteq C_1(G)$. Conversely, let $u \in C_1(G)$ (so $\deg_G(u) \ge 1$) and let $\vec{G}$ be any egalitarian orientation of $G$. Pick any edge $(u, v) \in E$ incident to $u$. If $(u, v)$ is oriented as $\langle v, u \rangle$, then $d_u(\vec{G}) \ge 1$, so $u \in R_1(G)$. Otherwise, $(u, v)$ is oriented as $\langle u, v \rangle$, so $d_v(\vec{G}) \ge 1$ and $u$ reaches $v$ in one step, again placing $u \in R_1(G)$. Hence $C_1(G) \subseteq R_1(G)$, proving $R_1(G) = C_1(G)$.
+\end{proof}
+
+Theorem~\ref{thm:base_layer} yields two immediate dividends: (i) $k = 1$ requires \emph{zero} network flow or orientation maintenance—it is copied verbatim from \textsf{PHC-Index} (computed in $O(m)$ time by scanning each vertex's chronological adjacency list); and (ii) for all higher layers $k \ge 2$, any edge with an endpoint failing to reach $C_2[t_s, t_{\max}]$ (i.e., $\mathcal{CT}_{t_s}(u)_2 > t_{\max}$) can be discarded completely during the sweep at $t_s$.
+
+\begin{theorem}[Temporal Sandwich Bounds]
+\label{thm:sandwich}
+For any temporal graph $\mathcal{G}$, vertex $u \in V$, start time $t_s$, and integer $k \ge 1$:
+\[
+\mathcal{CT}_{t_s}(u)_k \;\le\; \mathcal{DT}_{t_s}(u)_k \;\le\; \mathcal{CT}_{t_s}(u)_{2k}.
+\]
+\end{theorem}
+\begin{proof}
+By Lemma~\ref{lem:static_dd}(2), for every $t_e \in [t_s, t_{\max}]$, $C_{2k}[t_s, t_e] \subseteq R_k[t_s, t_e] \subseteq C_k[t_s, t_e]$. Since $R_k \subseteq C_k$, entering $R_k$ implies entering $C_k$, so $\mathcal{CT}_{t_s}(u)_k \le \mathcal{DT}_{t_s}(u)_k$. Since $C_{2k} \subseteq R_k$, entering $C_{2k}$ implies entering $R_k$, so $\mathcal{DT}_{t_s}(u)_k \le \mathcal{CT}_{t_s}(u)_{2k}$.
+\end{proof}
+
+\begin{theorem}[External-Edge Start-Time Invariance and Reappearance Horizon Truncation]
+\label{thm:invariance}
+Consider advancing the start time from $t_s - 1$ to $t_s$ ($t_s \ge 2$) for all layers $k \ge 2$. Let $\mathcal{E}_{t_s - 1}^{(2)} = \{(u, v) \in \mathcal{E}_{t_s - 1} \mid \mathcal{DT}_{t_s - 1}(u)_2 \le t_{\max} \land \mathcal{DT}_{t_s - 1}(v)_2 \le t_{\max}\}$ be the expiring edges whose endpoints both belong to $R_2[t_s - 1, t_{\max}]$. For each $e = (u, v) \in \mathcal{E}_{t_s - 1}^{(2)}$, let $\mathrm{next}(e, t_s)$ be the earliest timestamp $t \ge t_s$ at which $(u, v)$ reappears (or $t_{\max} + 2$ if none), and let $M = \min\big(t_{\max},\; \max_{e \in \mathcal{E}_{t_s - 1}^{(2)}} \mathrm{next}(e, t_s)\big)$. Then:
+\begin{enumerate}
+  \item \emph{(Start-Time Invariance Skip)} If for every $e = (u, v) \in \mathcal{E}_{t_s - 1}^{(2)}$, letting $t^* = \max(\mathcal{DT}_{t_s - 1}(u)_2, \mathcal{DT}_{t_s - 1}(v)_2)$, we have $t^* \ge t_s$ and $\mathrm{next}(e, t_s) \le t^*$, then $\mathcal{DT}_{t_s}(w)_k = \mathcal{DT}_{t_s - 1}(w)_k$ holds for \emph{all} $w \in V$ and \emph{all} $k \ge 2$.
+  \item \emph{(Reappearance Horizon Truncation)} Even when Condition~(1) fails, for every $t_e \ge M$ we have $R_k[t_s, t_e] = R_k[t_s - 1, t_e]$ for all $k \ge 2$. Hence any forward edge-insertion sweep at $t_s$ can safely \emph{halt once the current timestamp exceeds $M$}.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+Fix any $k \ge 2$ and any $t_e \in [t_s, t_{\max}]$. Compare $G_{[t_s, t_e]}$ with $G_{[t_s - 1, t_e]}$: the only edges removed are those $e = (u, v) \in \mathcal{E}_{t_s - 1}$ with $\mathrm{next}(e, t_s) > t_e$. By Lemma~\ref{lem:static_dd}(1), in an egalitarian orientation of $G_{[t_s - 1, t_e]}$, every cross edge between $R_2[t_s - 1, t_e]$ and $V \setminus R_2[t_s - 1, t_e]$ is oriented outward toward $V \setminus R_2[t_s - 1, t_e]$. Moreover, by Lemma~\ref{lem:static_dd}(3), deleting an edge with $\min(\bar{r}(u), \bar{r}(v)) < 2$ can only change IDNs strictly below $2$, leaving $R_2$ and all higher layers $R_k$ ($k \ge 2$) identically unchanged. Consequently, if every edge $e \in \mathcal{E}_{t_s - 1}^{(2)}$ satisfies $\mathrm{next}(e, t_s) \le t_e$, then $R_k[t_s, t_e] = R_k[t_s - 1, t_e]$ for all $k \ge 2$.
+
+For~(2), this holds immediately for every $t_e \ge M$, so no vertex can acquire a new dense time strictly above $M$ (other than those already expired from $R_k[t_s, t_{\max}]$, which are tracked separately). For~(1), if every $e = (u, v) \in \mathcal{E}_{t_s - 1}^{(2)}$ has $\mathrm{next}(e, t_s) \le t^* = \max(\mathcal{DT}_{t_s - 1}(u)_2, \mathcal{DT}_{t_s - 1}(v)_2)$ and $t^* \ge t_s$, then for any $w \in V$ and $k \ge 2$ with $t_w = \mathcal{DT}_{t_s - 1}(w)_k$: if $t_w \ge t^*$, then $e \in E_{[t_s, t_w]}$ already so $w \in R_k[t_s, t_w]$; if $t_w < t^*$, then at least one endpoint of $e$ lies outside $R_2[t_s - 1, t_w]$ (by Definition~\ref{def:dt} and nestedness $R_k \subseteq R_2$), so deleting $e$ does not affect $R_k[t_s - 1, t_w]$ either. In both cases $R_k[t_s, t_w] = R_k[t_s - 1, t_w]$, and by Lemma~\ref{lem:ts_mono} we obtain $\mathcal{DT}_{t_s}(w)_k = \mathcal{DT}_{t_s - 1}(w)_k$.
+\end{proof}
+
+\subsection{The \textsf{PHD-Construct*} Algorithm}
+
+Algorithm~\ref{alg:phd_star} outlines \textsf{PHD-Construct*}. Its design combines four synergistic engineering and algorithmic pillars:
+\begin{enumerate}
+  \item \textbf{Exact \textsf{PHC-Index} Precomputation ($k=1$ Copy + $C_2$ Pruning):} We first build \textsf{PHC-Index} using \textsf{PHC-Construct*}~\cite{yu2021querying}, copy $\mathcal{PHD}(u)_1 \leftarrow \mathcal{PHD}_{\mathrm{core}}(u)_1$ via Theorem~\ref{thm:base_layer}, and skip all edges with an endpoint outside $C_2[t_s, t_{\max}]$.
+  \item \textbf{Top-Window Tracker via \textsf{Delete++}:} We maintain a single dynamic egalitarian orientation $\mathcal{T}_{\mathrm{top}}$ for the widest remaining window $[t_s, t_{\max}]$. As $t_s$ advances from $1$ to $t_{\max}$, each distinct projected edge $e \in E_{[1, t_{\max}]}$ reaches multiplicity zero \emph{at most once across the entire execution}, invoking \textsf{Delete++}~\cite{zhang2024efficient} at most $m^*$ times in total (rather than $O(m \cdot t_{\max})$). This gives the exact target layer-up count $\mathrm{needed} = \sum_{u: \bar{r}_{\mathrm{top}}(u) \ge 2} (\bar{r}_{\mathrm{top}}(u) - 1)$ for early termination and records expiration sentinels $[t_s, t_{\max}+1]$ immediately.
+  \item \textbf{First-Occurrence Edge Projection ($m \to m^*$):} Instead of scanning all $m$ repeated temporal edges at every $t_s$, we maintain a packed array $L_{\mathrm{occ}}$ of $(\mathrm{first\_occ}(e), e)$ sorted chronologically across the $m^*$ static edges. When $t_s - 1$ expires, only edges in $\mathcal{E}_{t_s - 1}$ advance their first-occurrence key via binary insertion, keeping the forward scan strictly bounded by $m^*$ distinct edges.
+  \item \textbf{Theorem~\ref{thm:invariance} Skip, Horizon Truncation, and \textsf{Insert} Sweep:} Before scanning at $t_s$, we test Condition~(1) of Theorem~\ref{thm:invariance} in $O(|\mathcal{E}_{t_s-1}|)$ time to skip invariant start times completely. Otherwise, we insert edges from $L_{\mathrm{occ}}$ in ascending timestamp order using a zero-allocation flat CSR arena running \textsf{Insert}~\cite{zhang2024efficient}: every edge whose head satisfies $d_v = \bar{r}_v - 1$ completes in $O(1)$ time with zero BFS. Whenever a vertex $w$ rises to IDN $k \ge 2$, we record $[t_s, t]$ if $t > \text{lastDT}[w][k]$. The sweep stops immediately as soon as either $t > M$ (Theorem~\ref{thm:invariance}(2)) or all required level-ups from $\mathcal{T}_{\mathrm{top}}$ are satisfied.
+\end{enumerate}
+
+\begin{algorithm}[t]
+\caption{\textsf{PHD-Construct*}($\mathcal{G}$)}
+\label{alg:phd_star}
+\small
+\begin{algorithmic}[1]
+\Require Temporal graph $\mathcal{G} = (V, \mathcal{E})$ with compressed timestamps $1 \dots t_{\max}$
+\Ensure Exact \textsf{PHD-Index} and Global Trigger Index $\mathcal{GT}$
+\State Compute \textsf{PHC-Index} via \textsf{PHC-Construct*}~\cite{yu2021querying}
+\State Initialize $\mathcal{T}_{\mathrm{top}}$ on $G_{[1, t_{\max}]}$ via \textsf{Insert}; set $\bar{r}_{\mathrm{glob}} \leftarrow \mathcal{T}_{\mathrm{top}}.\mathrm{idn}$
+\State Copy $\mathcal{PHD}(u)_1 \leftarrow \mathcal{PHC}(u)_1$ for all $u \in V$ \Comment{Theorem~\ref{thm:base_layer}}
+\State Initialize sorted first-occurrence list $L_{\mathrm{occ}}$ of $(t_{\mathrm{first}}(e), e)$ for $e \in E_{[1, t_{\max}]}$
+\State Initialize $\mathrm{lastDT}[u][k] \leftarrow -1$ for all $u \in V, 2 \le k \le \bar{r}_{\mathrm{glob}}[u]$
+\For{$t_s = 1$ \textbf{to} $t_{\max}$}
+  \State $\mathrm{skip} \leftarrow (t_s > 1)$, $M \leftarrow t_{\max}$
+  \If{$t_s > 1$}
+    \State Check Theorem~\ref{thm:invariance} over $e \in \mathcal{E}_{t_s - 1}$ to update $\mathrm{skip}$ and horizon $M$
+    \State Advance $e \in \mathcal{E}_{t_s - 1}$ in $L_{\mathrm{occ}}$ and expire them from $\mathcal{T}_{\mathrm{top}}$ via \textsf{Delete++}
+    \State Record $[t_s, t_{\max}+1]$ for any $(u, k)$ where $\mathcal{T}_{\mathrm{top}}.\mathrm{idn}[u] < k \le \bar{r}_{\mathrm{glob}}[u]$
+  \EndIf
+  \If{$\mathrm{skip}$} \textbf{continue} \EndIf
+  \State $\mathrm{need} \leftarrow \sum_{u : \mathcal{T}_{\mathrm{top}}.\mathrm{idn}[u] \ge 2} (\mathcal{T}_{\mathrm{top}}.\mathrm{idn}[u] - 1)$; $\mathrm{got} \leftarrow 0$
+  \If{$\mathrm{need} = 0$} \textbf{break} \EndIf
+  \State Reset touched-vertex CSR arena $\mathcal{S}$ to empty ($d = 0, \bar{r} = 0$)
+  \For{$(t, e = (u, v)) \in L_{\mathrm{occ}}$ in ascending $t$}
+    \If{$t > M$ \textbf{or} $\mathrm{got} \ge \mathrm{need}$} \textbf{break} \EndIf
+    \If{$\mathcal{CT}_{t_s}(u)_2 > t_{\max}$ \textbf{or} $\mathcal{CT}_{t_s}(v)_2 > t_{\max}$} \textbf{continue} \EndIf
+    \State Call $\textsf{Insert}(\mathcal{S}, e)$; for each vertex $w$ promoted to new IDN $k \ge 2$:
+    \State \quad \textbf{if} $k \le \mathcal{T}_{\mathrm{top}}.\mathrm{idn}[w]$ \textbf{then} $\mathrm{got} \leftarrow \mathrm{got} + 1$
+    \State \quad \textbf{if} $k \le \bar{r}_{\mathrm{glob}}[w] \land \mathrm{lastDT}[w][k] < t$ \textbf{then} append $[t_s, t]$ to $\mathcal{PHD}(w)_k$; $\mathrm{lastDT}[w][k] \leftarrow t$
+  \EndFor
+\EndFor
+\State Build $\mathcal{GT}_k$ for $k = 1 \dots p$ via event-sweep multiset over $\mathcal{PHD}$
+\State \Return $\mathcal{PHD}, \mathcal{GT}$
+\end{algorithmic}
+\end{algorithm}
+
+\smallskip\noindent\textbf{Correctness and Complexity.}
+Correctness follows by induction on $t_s$. At each non-skipped $t_s$, processing edges in $L_{\mathrm{occ}}$ in ascending timestamp order visits each distinct edge in $G_{[t_s, t_e]}$ at its earliest appearance $t_e \ge t_s$, so by Lemma~\ref{lem:static_dd}(3) and Theorem~\ref{thm:base_layer}, the first timestamp $t$ at which \textsf{Insert} promotes $w$ to IDN $k$ equals $\mathcal{DT}_{t_s}(w)_k$ exactly. Theorem~\ref{thm:invariance} guarantees zero missed updates when skipping invariant $t_s$ or halting at horizon $M$. Across the entire run, $\mathcal{T}_{\mathrm{top}}$ performs at most $m^*$ \textsf{Delete++} calls; each active sweep touches only edges in $C_2[t_s, M]$ with worst-case cost $O(S_{\mathrm{act}} \cdot m^*_{\le 2})$, where $S_{\mathrm{act}} \ll t_{\max}$ is the number of non-skipped start times (only $33\%\text{--}49\%$ of $t_{\max}$ in our real-world experiments) and the common-case \textsf{Insert} runs in $O(1)$ time.

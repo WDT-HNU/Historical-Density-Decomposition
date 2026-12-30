@@ -1,0 +1,16 @@
+{
+  "dataset": "Email-Dept1",
+  "n": 309, "m_temp": 60149, "m_proj": 1938, "t_max": 35097,
+  "k_max": 17, "p_max": 12,
+  "t_bar_c": 60.6527, "t_bar_d": 113.0063,
+  "graph_mb": 0.6884, "phc_mb": 1.7433, "phd_mb": 2.5465, "hd_naive_mb": 726007.1990,
+  "phc_entries": 228503, "phd_entries": 294278, "gt_entries": 39502,
+  "phc_build_ms": 185.0893, "phd_build_ms": 503.3505,
+  "active_sweeps": 12695, "skip_ts": 22376, "skip_pct": 63.7566, "insert_calls": 5552178,
+  "query_default_us": {"online_flowpp": 473.5487, "online_core_flowpp": 303.0310, "phd_layer": 8.8143, "phd_densest": 2.6913},
+  "win_curves_us": [[156.0627, 66.7193, 6.1847, 11.9887], [214.6113, 91.6767, 6.1780, 7.4433], [312.3033, 170.4540, 7.6627, 7.1340], [373.8407, 227.8740, 7.7553, 4.2407], [493.4167, 309.9613, 9.6153, 2.7253], [555.7493, 343.4827, 9.8520, 1.9287]],
+  "k_curves_us": [[494.6093, 296.4107, 19.3827, 3.4987], [490.6353, 299.0960, 13.1427, 2.8427], [511.1653, 329.5980, 12.1820, 2.7753], [480.1553, 250.0640, 4.2207, 2.6153]],
+  "quality": {"avg_rho_rp": 8.2818, "avg_rho_ckmax": 7.5976, "rp_denser_win": 190, "total_win": 200, "matched_k": 6, "avg_rho_rk": 7.1546, "avg_rho_ck": 6.8902, "rk_strict_win": 100, "matched_win": 176},
+  "ablation_ms": {"full": 503.3505, "no_ts_skip": 5552.8947, "no_early_stop": 501.5943, "no_base_c2": 5473.8605},
+  "scalability": [{"ratio": 0.2000, "phc_ms": 25.2811, "phd_ms": 71.9250, "phd_mb": 0.4491}, {"ratio": 0.4000, "phc_ms": 60.0380, "phd_ms": 175.3689, "phd_mb": 0.9370}, {"ratio": 0.6000, "phc_ms": 99.1069, "phd_ms": 269.6434, "phd_mb": 1.4378}, {"ratio": 0.8000, "phc_ms": 147.7622, "phd_ms": 408.4782, "phd_mb": 1.9918}, {"ratio": 1.0000, "phc_ms": 185.0893, "phd_ms": 503.3505, "phd_mb": 2.5465}]
+}

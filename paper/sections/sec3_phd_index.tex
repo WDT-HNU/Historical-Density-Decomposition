@@ -1,0 +1,77 @@
+\section{The Pruned Historical Density Index}
+\label{sec:index}
+
+We first examine two straightforward baselines and then establish the dual monotonicity properties of integral dense numbers (IDNs) that enable our compact \textsf{PHD-Index}.
+
+\subsection{Straightforward Baselines}
+
+\noindent\textbf{Online Flow Solutions.}
+Given a query window $[t_s, t_e]$, \textsf{Online-Flow++} scans the temporal edge stream to extract the projected simple graph $G_{[t_s, t_e]}$ and invokes the static divide-and-conquer re-orientation flow algorithm \textsf{Flow++}~\cite{zhang2024efficient} in $O(\log m + m_{[t_s, t_e]}^{3/2} \log p)$ time. For Problem~1 (fixed $k$), a stronger baseline—\textsf{Online-CoreFlow++}—first peels the $k$-core $C_k[t_s, t_e]$ in linear time and runs a single-layer max-flow procedure only on $C_k[t_s, t_e]$ (valid by $R_k \subseteq C_k$ in Lemma~\ref{lem:static_dd}). Both online methods suffer from scanning and decomposing the entire snapshot for every wide window query.
+
+\smallskip\noindent\textbf{Naive Historical Table (\textsf{HD-Index}).}
+Precomputing and storing $\bar{r}(u)_{[t_s, t_e]}$ for every vertex $u \in V$ and every window $1 \le t_s \le t_e \le t_{\max}$ answers queries in optimal time but requires $O(n \cdot t_{\max}^2)$ space. On real-world temporal graphs with original timestamps (e.g., \textsf{Email-Eu-Core} with $n = 986$ and $t_{\max} = 207{,}880$), \textsf{HD-Index} requires over $77.5\,$TB even with $4$-byte integers per entry.
+
+\subsection{Dual Monotonicity and Dense Time}
+
+To compress \textsf{HD-Index} without sacrificing exactness, we establish that vertex IDNs inherit the same nested monotonicity structure as core numbers~\cite{yu2021querying}.
+
+\begin{lemma}[Window-Inclusion Monotonicity]
+\label{lem:win_mono}
+Given a temporal graph $\mathcal{G}$, a vertex $u \in V$, and two windows $[t_s, t_e] \subseteq [t'_s, t'_e]$, we have $\bar{r}(u)_{[t_s, t_e]} \le \bar{r}(u)_{[t'_s, t'_e]}$.
+\end{lemma}
+\begin{proof}
+Because $[t_s, t_e] \subseteq [t'_s, t'_e]$, every projected edge in $E_{[t_s, t_e]}$ belongs to $E_{[t'_s, t'_e]}$. Thus $G_{[t'_s, t'_e]}$ is obtained from $G_{[t_s, t_e]}$ by a finite sequence of edge insertions. By Lemma~\ref{lem:static_dd}(3), each edge insertion only increases affected vertex IDNs by $1$ and never decreases any IDN. Applying this inductively yields $\bar{r}(u)_{[t_s, t_e]} \le \bar{r}(u)_{[t'_s, t'_e]}$.
+\end{proof}
+
+Lemma~\ref{lem:win_mono} motivates defining the earliest timestamp at which a vertex reaches integral density layer $k$ from a fixed start time $t_s$:
+
+\begin{definition}[Dense Time]
+\label{def:dt}
+Given a temporal graph $\mathcal{G}$, a vertex $u \in V$, a start time $t_s \in [1, t_{\max}]$, and an integer $k \ge 1$, the \emph{dense time} $\mathcal{DT}_{t_s}(u)_k$ is the smallest end time $t_e \in [t_s, t_{\max}]$ such that $u \in R_k[t_s, t_e]$ (i.e., $\bar{r}(u)_{[t_s, t_e]} \ge k$). If no such $t_e$ exists, we set $\mathcal{DT}_{t_s}(u)_k = t_{\max} + 1$.
+\end{definition}
+
+By Lemma~\ref{lem:win_mono} and Definition~\ref{def:dt}, for any fixed $t_s$ and $k$, a vertex $u$ belongs to $R_k[t_s, t_e]$ if and only if $\mathcal{DT}_{t_s}(u)_k \le t_e$. Furthermore, we only need to record dense times for $1 \le k \le \bar{r}(u)_{[1, t_{\max}]}$. Next, we prove monotonicity across start times:
+
+\begin{lemma}[Start-Time Monotonicity]
+\label{lem:ts_mono}
+Given $\mathcal{G}$, $u \in V$, $k \ge 1$, and two start times $t_s < t'_s$, we have $\mathcal{DT}_{t_s}(u)_k \le \mathcal{DT}_{t'_s}(u)_k$.
+\end{lemma}
+\begin{proof}
+Let $t^* = \mathcal{DT}_{t'_s}(u)_k$. If $t^* = t_{\max} + 1$, the inequality holds trivially. Otherwise, $u \in R_k[t'_s, t^*]$. Because $t_s < t'_s$, we have $[t'_s, t^*] \subseteq [t_s, t^*]$. By Lemma~\ref{lem:win_mono}, $\bar{r}(u)_{[t_s, t^*]} \ge \bar{r}(u)_{[t'_s, t^*]} \ge k$, so $u \in R_k[t_s, t^*]$. By minimality in Definition~\ref{def:dt}, $\mathcal{DT}_{t_s}(u)_k \le t^* = \mathcal{DT}_{t'_s}(u)_k$.
+\end{proof}
+
+\subsection{\textsf{PHD-Index} and Global Top-Layer Trigger Index}
+
+Exploiting Lemmas~\ref{lem:win_mono} and~\ref{lem:ts_mono}, we store only the start times where $\mathcal{DT}_{t_s}(u)_k$ strictly increases (including the expiration sentinel $t_{\max}+1$ when $u$ can no longer reach $R_k$ from $t_s$ onward).
+
+\begin{definition}[\textsf{PHD-Index}]
+\label{def:phd}
+For each vertex $u \in V$ and each integer $1 \le k \le \bar{r}(u)_{[1, t_{\max}]}$, \textsf{PHD-Index} stores a sorted sequence $\mathcal{PHD}(u)_k$ of pairs $[t_s, t_e]$ such that:
+\begin{enumerate}
+  \item For each $[t_s, t_e] \in \mathcal{PHD}(u)_k$, $t_e = \mathcal{DT}_{t_s}(u)_k$;
+  \item For every $t_s \in [1, t_{\max}]$, there exists a unique pair $[t'_s, t'_e] \in \mathcal{PHD}(u)_k$ with $t'_s \le t_s$ maximizing $t'_s$, and it satisfies $t'_e = \mathcal{DT}_{t_s}(u)_k$;
+  \item If $[t_s^{i-1}, t_e^{i-1}]$ and $[t_s^i, t_e^i]$ are consecutive entries, then $t_s^{i-1} < t_s^i$ and $t_e^{i-1} < t_e^i$.
+\end{enumerate}
+\end{definition}
+
+To answer Problem~2 (parameter-free Historical Integral Densest Subgraph Query) without scanning all layers $k \in [1, p]$, we augment \textsf{PHD-Index} with a lightweight \emph{Global Top-Layer Trigger Index} $\mathcal{GT}_k$:
+
+\begin{definition}[Global Layer Trigger Time]
+\label{def:gt}
+For each $k \in [1, p_{[1, t_{\max}]}]$ and $t_s \in [1, t_{\max}]$, define $\mathcal{GT}_k(t_s) = \min_{u \in V} \mathcal{DT}_{t_s}(u)_k$, the earliest end time $t_e$ at which $R_k[t_s, t_e] \neq \emptyset$. Since the pointwise minimum of monotonically non-decreasing functions remains monotonically non-decreasing, $\mathcal{GT}_k(t_s)$ is non-decreasing in both $t_s$ and $k$, and is stored in the same jump-compressed sorted list format as $\mathcal{PHD}(u)_k$.
+\end{definition}
+
+\begin{theorem}[Space and Query Complexity of \textsf{PHD-Index}]
+\label{thm:complexity}
+Let $\bar{t}_D$ be the average length of $\mathcal{PHD}(u)_k$ across all $u \in V$ and $1 \le k \le \bar{r}(u)_{[1, t_{\max}]}$, and let $\bar{t}_G$ be the average length of $\mathcal{GT}_k$. Then:
+\begin{enumerate}
+  \item \textsf{PHD-Index} occupies $O\big((\sum_{u \in V} \bar{r}(u)_{[1, t_{\max}]}) \cdot \bar{t}_D\big) \subseteq O(m^* \cdot \bar{t}_D)$ space, plus $O(p \cdot \bar{t}_G)$ space for $\mathcal{GT}$.
+  \item Problem~1 ($R_k[t_s, t_e]$) is answered in $O(n \log \bar{t}_D)$ time via binary search on $\mathcal{PHD}(u)_k$ for each $u$ with $\bar{r}(u)_{[1, t_{\max}]} \ge k$.
+  \item Problem~2 ($p^*[t_s, t_e]$ and $R_{p^*}[t_s, t_e]$) is answered in $O(\log p \log \bar{t}_G + n \log \bar{t}_D)$ time by first binary-searching $p^*$ over $\mathcal{GT}_k$ and then querying $R_{p^*}[t_s, t_e]$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+By Lemma~\ref{lem:static_dd}(2), $\bar{r}(u)_{[1, t_{\max}]} \le \mathrm{core}_{G_{[1, t_{\max}]}}(u) \le \deg_{G_{[1, t_{\max}]}}(u)$. Summing over $u \in V$ gives $\sum_{u \in V} \bar{r}(u)_{[1, t_{\max}]} \le 2m^*$, proving the space bound. Query correctness follows directly from Definition~\ref{def:phd}(2)--(3) and Definition~\ref{def:gt}: locating the rightmost pair $[t'_s, t'_e]$ with $t'_s \le t_s$ takes $O(\log |\mathcal{PHD}(u)_k|)$ time via binary search, and testing $t'_e \le t_e$ decides $u \in R_k[t_s, t_e]$. For Problem~2, $R_k[t_s, t_e] \neq \emptyset \iff \mathcal{GT}_k(t_s) \le t_e$ is monotone in $k$, so binary search finds $p^*[t_s, t_e]$ in $O(\log p \log \bar{t}_G)$ time.
+\end{proof}
+
+Notice that $\mathcal{GT}$ adds negligible overhead (only $1.5\%\text{--}2.5\%$ of \textsf{PHD-Index} entries on our largest datasets), while enabling instant parameter-free lookup of the historical densest integral layer without iterating over $k$.

@@ -1,0 +1,131 @@
+\section{Experimental Evaluation}
+\label{sec:exp}
+
+\subsection{Experimental Setup}
+
+All algorithms are implemented in C++17 and compiled with \texttt{g++ 15.2.0} at optimization level \texttt{-O3}. Experiments run on a single-threaded Windows workstation without parallelism. We evaluate on six real-world temporal networks from the SNAP repository covering diverse graph sizes, edge repetition densities, and timestamp granularities (Table~\ref{tab:datasets}): four departmental communication networks (\textsf{Email-Dept1}--\textsf{Dept4}), the collegiate messaging network (\textsf{CollegeMsg}), and the full institutional email network (\textsf{Email-Eu-Core}, spanning $327{,}333$ non-self temporal edges and $207{,}880$ distinct timestamps).
+
+\begin{table}[t]
+\centering
+\caption{Statistics of real-world SNAP temporal graphs (self-loops removed, timestamps compressed preserving strict order).}
+\label{tab:datasets}
+\footnotesize
+\resizebox{\columnwidth}{!}{%
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Dataset & $n$ & $m$ & $m^*$ & $t_{\max}$ & $k_{\max}$ & $p_{\max}$ & $\bar{t}_C$ & $\bar{t}_D$ \\
+\midrule
+Email-Dept3   & 89    & 12{,}051  & 973     & 8{,}911   & 17 & 13 & 68.4  & 220.4 \\
+Email-Dept4   & 142   & 47{,}524  & 833     & 26{,}496  & 15 & 10 & 82.9  & 130.8 \\
+Email-Dept2   & 162   & 46{,}009  & 1{,}045 & 32{,}340  & 15 & 10 & 98.9  & 202.6 \\
+Email-Dept1   & 309   & 60{,}149  & 1{,}938 & 35{,}097  & 17 & 12 & 60.7  & 113.0 \\
+CollegeMsg    & 1{,}899 & 59{,}795  & 13{,}838 & 58{,}911 & 20 & 17 & 50.0  & 419.3 \\
+Email-Eu-Core & 986   & 327{,}333 & 16{,}064 & 207{,}880 & 34 & 28 & 152.1 & 725.2 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\smallskip\noindent\textbf{Methods and Parameters.}
+We compare four query algorithms: (1) \textsf{Online-Flow++} (snapshot extraction + full \textsf{Flow++}~\cite{zhang2024efficient}); (2) \textsf{Online-CoreFlow++} (strong baseline: $k$-core pruning to $C_k$ followed by single-layer re-orientation max-flow); (3) \textsf{PHD-Layer} (Problem~1 via binary search on \textsf{PHD-Index}); and (4) \textsf{PHD-Densest} (Problem~2 via $\mathcal{GT}_k$ binary search followed by \textsf{PHD-Layer}). Following~\cite{yu2021querying}, the default query window spans $60\%$ of $t_{\max}$ and the default threshold is $k = \lfloor 0.6 \cdot p_{\max} \rceil$, averaged over $300$ randomly sampled windows ($150$ per parameter sweep point). Every dataset passes exact equivalence assertions comparing \textsf{PHD-Layer} against \textsf{Online-CoreFlow++} and \textsf{PHD-Densest} against \textsf{Online-Flow++} on random windows (zero discrepancies).
+
+\subsection{Query Performance}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig1_overall_query.pdf}
+\caption{Average query latency ($\mu$s, log scale) under default settings ($60\%$ window span, $k = 0.6\,p_{\max}$).}
+\label{fig:overall_query}
+\end{figure}
+
+Figure~\ref{fig:overall_query} summarizes default query latencies across all six networks. \textsf{PHD-Layer} and \textsf{PHD-Densest} outperform both online baselines by one to two orders of magnitude across every dataset:
+\begin{itemize}
+  \item On \textsf{Email-Eu-Core}, \textsf{Online-Flow++} requires $5{,}989.4\,\mu$s and \textsf{Online-CoreFlow++} requires $3{,}512.6\,\mu$s, whereas \textsf{PHD-Layer} finishes in $139.5\,\mu$s ($42.9\times$ / $25.2\times$ faster) and \textsf{PHD-Densest} finishes in $96.1\,\mu$s ($62.3\times$ / $36.6\times$ faster).
+  \item On \textsf{CollegeMsg}, \textsf{PHD-Densest} reduces query time from $3{,}088.4\,\mu$s (\textsf{Online-Flow++}) to $144.8\,\mu$s ($21.3\times$ faster), while \textsf{PHD-Layer} achieves $161.0\,\mu$s ($19.2\times$ faster).
+  \item On the departmental networks (\textsf{Dept1}--\textsf{Dept4}), \textsf{PHD-Densest} runs in $2.1\text{--}3.8\,\mu$s, achieving speedups of $51.1\times$ (\textsf{Dept3}), $92.4\times$ (\textsf{Dept2}), $111.3\times$ (\textsf{Dept4}), and $176.0\times$ (\textsf{Dept1}) over \textsf{Online-Flow++}.
+\end{itemize}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/fig2_varying_params.pdf}
+\caption{Query latency sensitivity to window span (a, c) and density threshold $k$ (b, d) on \textsf{CollegeMsg} and \textsf{Email-Eu-Core}.}
+\label{fig:varying}
+\end{figure*}
+
+\smallskip\noindent\textbf{Varying Window Span and Threshold $k$.}
+Figure~\ref{fig:varying} shows parameter sensitivity on the two largest networks. As the window span grows from $5\%$ to $80\%$ of $t_{\max}$, \textsf{Online-Flow++} climbs steadily from $1.29\,$ms to $7.07\,$ms on \textsf{Email-Eu-Core} ($0.51\,$ms to $4.10\,$ms on \textsf{CollegeMsg}) because snapshot size expands with window duration. In stark contrast, \textsf{PHD-Layer} stays nearly flat ($72\text{--}147\,\mu$s), and \textsf{PHD-Densest} actually \emph{speeds up} on wider windows (dropping from $129.0\,\mu$s at $5\%$ to $75.6\,\mu$s at $80\%$ on \textsf{Email-Eu-Core}) because fewer vertices survive in the higher top layer $R_{p^*}$. Varying $k$ from $20\%$ to $80\%$ of $p_{\max}$ further reduces \textsf{PHD-Layer} latency (e.g., $203.8\,\mu$s to $97.1\,\mu$s on \textsf{Email-Eu-Core}) as vertices with $\bar{r}(u)_{[1,t_{\max}]} < k$ are pruned in $O(1)$ time.
+
+\subsection{Index Construction, Ablation, and Scalability}
+
+Table~\ref{tab:build_space} reports index construction times, Theorem~\ref{thm:invariance} skip ratios, and memory footprints. Notably, on \textsf{Email-Eu-Core}, $\bar{t}_D = 725.2$ represents just $0.35\%$ of $t_{\max} = 207{,}880$, compressing the naive \textsf{HD-Index} ($\approx 77.5\,$TB) to $90.9\,$MB (a reduction exceeding $890{,}000\times$). Similarly, \textsf{CollegeMsg} shrinks from $12.0\,$TB to $40.4\,$MB ($\bar{t}_D / t_{\max} = 0.71\%$). Our \textsf{PHD-Construct*} engine skips between $51.3\%$ (\textsf{Email-Eu-Core}) and $66.9\%$ (\textsf{CollegeMsg}) of all start timestamps without running a single forward insertion sweep, finishing \textsf{Dept1}--\textsf{Dept4} in $0.12\text{--}0.50\,$s, \textsf{CollegeMsg} in $76.9\,$s, and \textsf{Email-Eu-Core} in $148.0\,$s.
+
+\begin{table}[t]
+\centering
+\caption{Index construction time, Theorem~\ref{thm:invariance} skip ratio, and memory footprint comparison.}
+\label{tab:build_space}
+\footnotesize
+\resizebox{\columnwidth}{!}{%
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+Dataset & \textsf{PHC*} (s) & \textsf{PHD*} (s) & Skip (\%) & Graph & \textsf{PHC} & \textsf{PHD} \\
+\midrule
+Email-Dept3   & 0.12 & 0.16  & 53.5\% & 0.14\,MB & 0.74\,MB  & 1.81\,MB \\
+Email-Dept4   & 0.11 & 0.12  & 63.3\% & 0.54\,MB & 1.24\,MB  & 1.53\,MB \\
+Email-Dept2   & 0.18 & 0.23  & 58.1\% & 0.53\,MB & 1.63\,MB  & 2.34\,MB \\
+Email-Dept1   & 0.19 & 0.50  & 63.8\% & 0.69\,MB & 1.74\,MB  & 2.55\,MB \\
+CollegeMsg    & 1.97 & 76.93 & 66.9\% & 0.68\,MB & 5.83\,MB  & 40.42\,MB \\
+Email-Eu-Core & 13.11 & 147.96 & 51.3\% & 3.75\,MB & 22.86\,MB & 90.92\,MB \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig3_ablation_scalability.pdf}
+\caption{(a) Ablation of \textsf{PHD-Construct*} optimizations on \textsf{Email-Dept1}--\textsf{Dept4}. (b) Prefix scalability on \textsf{CollegeMsg} and \textsf{Email-Eu-Core}.}
+\label{fig:ablation_scale}
+\end{figure}
+
+\smallskip\noindent\textbf{Ablation Study.}
+Figure~\ref{fig:ablation_scale}(a) disables our core theorems one at a time while verifying identical index entry counts:
+\begin{itemize}
+  \item Removing \emph{Theorem~\ref{thm:invariance} (Start-Time Skip \& Horizon Truncation)} slows construction by $5.2\times$ (\textsf{Dept3}: $162\,$ms $\to 844\,$ms), $8.1\times$ (\textsf{Dept4}: $120\,$ms $\to 968\,$ms), $8.0\times$ (\textsf{Dept2}: $232\,$ms $\to 1{,}844\,$ms), and $11.0\times$ (\textsf{Dept1}: $503\,$ms $\to 5{,}553\,$ms).
+  \item Removing \emph{Theorem~\ref{thm:base_layer} ($R_1 \equiv C_1$ \& $C_2$ Pruning)} slows construction by $5.1\times\text{--}10.9\times$ ($822\,$ms, $863\,$ms, $1{,}761\,$ms, and $5{,}474\,$ms respectively), confirming that decoupling the trivial base layer and pruning non-$C_2$ edges yields order-of-magnitude gains.
+  \item \emph{Early termination} using $\mathcal{T}_{\mathrm{top}}$ yields an additional $8.5\%$ reduction on \textsf{Dept2} ($251.7\,$ms $\to 231.9\,$ms) and stays near-neutral on the other three networks because horizon truncation already terminates most sweeps promptly.
+\end{itemize}
+
+\smallskip\noindent\textbf{Scalability.}
+Figure~\ref{fig:ablation_scale}(b) measures construction time across chronological edge prefixes ($20\%$ to $100\%$). Memory grows linearly with the prefix ratio (e.g., $11.4\,$MB to $90.9\,$MB on \textsf{Email-Eu-Core}; $2.4\,$MB to $40.4\,$MB on \textsf{CollegeMsg}). Interestingly, \textsf{Email-Eu-Core} exhibits slightly faster construction at $100\%$ ($148.0\,$s) than at $80\%$ ($167.7\,$s) because denser late-arriving interactions raise edge reappearance frequency and strengthen Theorem~\ref{thm:invariance} horizon truncation.
+
+\subsection{Historical Subgraph Quality: $R_{p^*}$ vs.\ $k$-Core}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig4_space_quality.pdf}
+\caption{(a) Index memory vs.\ raw temporal graph size. (b) Average induced subgraph density $\rho(S) = |E(S)|/|S|$ comparing the top historical $k$-core $C_{k_{\max}}$ against the top integral density layer $R_{p^*}$ across $200$ random windows per dataset.}
+\label{fig:space_quality}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Edge density $\rho(S) = |E(S)|/|S|$ across $200$ random windows per dataset: top layer ($R_{p^*}$ vs.\ $C_{k_{\max}}$) and matched layer ($k = \lfloor p_{\max}/2 \rfloor$).}
+\label{tab:quality}
+\footnotesize
+\resizebox{\columnwidth}{!}{%
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+Dataset & $\bar{\rho}(C_{k_{\max}})$ & $\bar{\rho}(R_{p^*})$ & $R_{p^*} > C_{k_{\max}}$ & $k$ & $\bar{\rho}(C_k)$ & $\bar{\rho}(R_k)$ \\
+\midrule
+Email-Dept3   & 7.12  & \textbf{7.49}  & 182/200 (91.0\%) & 6  & 8.04  & \textbf{8.04} \\
+Email-Dept4   & 6.40  & \textbf{7.00}  & 185/200 (92.5\%) & 5  & 6.13  & \textbf{6.51} \\
+Email-Dept2   & 6.67  & \textbf{7.23}  & 194/200 (97.0\%) & 5  & 6.15  & \textbf{6.48} \\
+Email-Dept1   & 7.60  & \textbf{8.28}  & 190/200 (95.0\%) & 6  & 6.89  & \textbf{7.15} \\
+CollegeMsg    & 7.98  & \textbf{8.26}  & 144/200 (72.0\%) & 8  & 9.81  & \textbf{9.81} \\
+Email-Eu-Core & 15.27 & \textbf{16.38} & 194/200 (97.0\%) & 14 & 17.52 & \textbf{17.58} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Table~\ref{tab:quality} and Figure~\ref{fig:space_quality}(b) directly compare the cohesive quality of historical density decomposition against historical $k$-core queries over $200$ random windows per dataset. Across \emph{all six} real-world temporal networks, the top integral density layer $R_{p^*}$ consistently achieves higher average edge density than the top $k$-core $C_{k_{\max}}$, strictly outperforming $C_{k_{\max}}$ in $72.0\%$ (\textsf{CollegeMsg}) to $97.0\%$ (\textsf{Email-Dept2} and \textsf{Email-Eu-Core}) of historical windows—delivering up to $+1.11$ higher average edges per vertex on \textsf{Email-Eu-Core} ($16.38$ vs.\ $15.27$). For matched intermediate thresholds $k = \lfloor p_{\max}/2 \rfloor$, $R_k$ likewise matches or exceeds $C_k$ everywhere (strictly denser in $186/189$ non-empty windows on \textsf{Dept2} and $121/188$ on \textsf{Dept4}), validating Lemma~\ref{lem:static_dd}(2) empirically in the temporal setting.
